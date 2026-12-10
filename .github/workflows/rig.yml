@@ -1,0 +1,32 @@
+name: rig
+on:
+  workflow_dispatch:
+    inputs:
+      RIG_VER:
+        description: 'Rig version'
+        type: string
+        required: true
+jobs:
+  builds:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download/Extract typst
+        run: |
+          wget https://github.com/r-lib/rig/archive/refs/tags/v${{inputs.RIG_VER}}.tar.gz
+          tar xaf v${{inputs.RIG_VER}}.tar.gz
+      #Checkout git sources
+      - name: Checkout Current
+        uses: actions/checkout@v7
+        with:
+          path: file_repo
+      - name: Pycargobuild
+        uses: ./file_repo/.github/actions/pycargoebuild
+        with:
+          cargo-root-path: "rig-${{inputs.RIG_VER}}"
+          crate-name: "rig"
+          crate-version: ${{inputs.RIG_VER}}
+
+
+
