@@ -1,0 +1,53 @@
+name: lightningcss
+on:
+  workflow_dispatch:
+    inputs:
+      VERSION:
+        description: 'Version'
+        type: string
+        required: true
+jobs:
+  builds:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout Current
+        uses: actions/checkout@v7
+        with:
+          path: file_repo
+
+      - name: Download/Extract tarball
+        run: |
+          wget https://github.com/parcel-bundler/lightningcss/archive/refs/tags/v${{inputs.VERSION}}.tar.gz
+          tar xaf v${{inputs.VERSION}}.tar.gz
+      - name: Set variables
+        run: |
+          echo "P=lightningcss-${{inputs.VERSION}}" >> $GITHUB_ENV
+
+      - name: Setup node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - name: Build node_modules
+        working-directory: "${{env.P}}"
+        run: |
+          yarn install
+          find node_modules/ -regextype egrep -regex ".*\.(o|node)"  -delete -print
+      
+      - name: Build tarball
+        run: |
+          opts="--sort=name \
+          --numeric-owner --owner=0 --group=0 --mode=go+u,go-w \
+          --mtime=@0 \
+          --pax-option=exthdr.name=%d/PaxHeaders/%f,delete=atime,delete=ctime"
+          XZ_OPT="-T2 -9" LC_ALL=C tar caf /tmp/${{env.P}}-node_modules.tar.xz ${opts} \
+            ${{env.P}}/node_modules
+
+      - name: Pycargobuild
+        uses: ./file_repo/.github/actions/pycargoebuild
+        with:
+          cargo-root-path: "lightningcss-${{inputs.VERSION}}"
+          crate-name: "lightningcss"
+          crate-version: ${{inputs.VERSION}}
+          extra-files: /tmp/${{env.P}}-node_modules.tar.xz
