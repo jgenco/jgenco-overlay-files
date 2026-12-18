@@ -1,0 +1,49 @@
+name: Buf
+on:
+  workflow_dispatch:
+    inputs:
+      VERSION:
+        description: 'Version'
+        type: string
+        required: true
+jobs:
+  builds:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout Current
+        uses: actions/checkout@v7
+        with:
+          path: file_repo
+
+      - name: Download/Extract tarball
+        run: |
+          wget https://github.com/bufbuild/buf/archive/refs/tags/v${{inputs.VERSION}}.tar.gz
+          tar xaf v${{inputs.VERSION}}.tar.gz
+      - name: Set variables
+        run: |
+          echo "P=buf-${{inputs.VERSION}}" >> $GITHUB_ENV
+
+      - name: download go mods
+        working-directory: "${{env.P}}"
+        run: |
+         go mod vendor 
+      
+      - name: Build tarball
+        run: |
+          opts="--sort=name \
+          --numeric-owner --owner=0 --group=0 --mode=go+u,go-w \
+          --mtime=@0 \
+          --pax-option=exthdr.name=%d/PaxHeaders/%f,delete=atime,delete=ctime"
+          XZ_OPT="-T2 -9" LC_ALL=C tar caf /tmp/${{env.P}}-go_mod.tar.xz ${opts} \
+            ${{env.P}}/vendor
+      - name: Release
+        uses: softprops/action-gh-release@v3
+        with:
+          name: Buf ${{env.nputs.VERSION}}
+          tag_name:  ${{env.P}}
+          files: |
+            /tmp/${{env.P}}-go_mod.tar.xz
+
+
